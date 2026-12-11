@@ -1,10 +1,1 @@
-touch n.txt
-nano n.txt
-0
-Ctrl+x
-Y
-touch lil.dick
-nano lil.dick
-cum
-Ctrl+x
-Y
+aabbababaaaa

@@ -31,10 +31,12 @@ public class BitOutPutStream implements AutoCloseable {
     }
 
     public void writeByte(byte b) throws IOException {
+        byteCount++;
         out.write(b);
     }
-
+    
     public void writeBytes(byte[] b) throws IOException {
+        byteCount += b.length;
         out.write(b);
     }
 

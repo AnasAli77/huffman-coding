@@ -5,7 +5,7 @@ import java.util.PriorityQueue;
 public class HuffmanCoding {
 
     Node root;
-    int bitsCount = 0;
+    Long bitsCount = 0L;
 
     public HuffmanCoding() {
     }
@@ -29,22 +29,40 @@ public class HuffmanCoding {
         return this.root;
     }
 
-    public Map<Byte, Code> encode() {
+    public Node buildHuffmanTree(Map<Long, Long> mp) {
+        PriorityQueue<Node> pq = new PriorityQueue<>(new NodeComparator());
 
-        Map<Byte, Code> mp = new HashMap<>();
+        for (Map.Entry<Long, Long> entry : mp.entrySet()) {
+            pq.add(new Node(entry.getKey(), entry.getValue(), null, null));
+            // System.out.println(entry.getKey() + " " + entry.getValue());
+        }
 
-        dfs(this.root, mp, 0, 0);
+        while (pq.size() > 1) {
+            Node n1 = pq.poll();
+            Node n2 = pq.poll();
+            pq.add(new Node(0, n1.getFreq() + n2.getFreq(), n1, n2));
+        }
+
+        this.root = pq.poll();
+        return this.root;
+    }
+
+    public Map<Long, Code> encode() {
+
+        Map<Long, Code> mp = new HashMap<>();
+
+        dfs(this.root, mp, 0, 0L);
 
         return mp;
     }
 
-    private void dfs(Node root, Map<Byte, Code> map, int n, int b) {
+    private void dfs(Node root, Map<Long, Code> map, int n, Long b) {
         if (root == null) {
             return;
         }
         if (root.isLeaFNode()) {
 
-            // System.out.println((char) root.getValue() + " " + b + " len:" + n);
+            // System.out.println(root.getValue() + " " + b + " len:" + n);
             bitsCount += n * root.getFreq();
             Code code = new Code(n, b);
             map.put(root.getValue(), code);
@@ -52,15 +70,15 @@ public class HuffmanCoding {
         }
         Node c = root.getLeftChild();
         if (c != null) {
-            dfs(c, map, n + 1, b << 1);
+            dfs(c, map, n + 1, b << 1L);
         }
         c = root.getRightChild();
         if (c != null) {
-            dfs(c, map, n + 1, (b << 1) | 1);
+            dfs(c, map, n + 1, (b << 1L) | 1L);
         }
     }
 
-    public int getBitsCount() {
+    public long getBitsCount() {
         return bitsCount;
     }
 
@@ -68,13 +86,13 @@ public class HuffmanCoding {
 
 record Code(
         int n,
-        int b) {
+        Long b) {
 
     public int getLen() {
         return n;
     }
 
-    public int getCode() {
+    public Long getCode() {
         return b;
     }
 }

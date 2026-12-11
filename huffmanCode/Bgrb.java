@@ -18,10 +18,12 @@ import java.util.Map;
 public class Bgrb {
     private final int BUFFER_SIZE = 64 * 1024;
     // private final int BYTE_GROUP_SIZE = 1;
-    private final String inPath = "abc.txt";
-    private final String outPath = "abc.txt.hc";
+    private final String inPath = "gbbct10_old.seq";
+    private final String outPath = "gbbct10_old.seq.hc";
     // private byte[] buffer = new byte[BUFFER_SIZE];
     private long nOfBytes = 0L;
+
+    private double cr;
 
     // private long bitsCountHelper;
 
@@ -78,15 +80,15 @@ public class Bgrb {
                 Code code = mp.get(buffer[i]);
 
                 for (int j = code.getLen(); j > 0; j--) {
-                    System.out.print((code.getCode() >> (j - 1)) & 1);
+                    // System.out.print((code.getCode() >> (j - 1)) & 1);
                     out.writeBit((code.getCode() >> (j - 1)) & 1);
                 }
 
             }
         }
 
-        System.out.println();
-        System.out.println("comp ratio:" + (out.getBytesCount() * 1.0 / this.nOfBytes));
+        // System.out.println();
+        this.cr = (huffmanTree.length + 4 + out.getBytesCount()) * 1.0 / this.nOfBytes;
 
         in.close();
         out.close();
@@ -95,7 +97,7 @@ public class Bgrb {
     private void decode() throws FileNotFoundException, IOException, ClassNotFoundException {
 
         BitInputStream in = new BitInputStream(new BufferedInputStream(new FileInputStream(outPath), BUFFER_SIZE));
-        BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream("res.txt"), BUFFER_SIZE);
+        BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream("result.seq"), BUFFER_SIZE);
 
         byte[] sizeBytes = in.readNBytes(4);
         int huffmanTreeSize = ByteBuffer.wrap(sizeBytes).getInt();
@@ -105,8 +107,8 @@ public class Bgrb {
 
         Node huffmanTree = (Node) bytesToObject(loadedhuffmanTree);
 
-        sizeBytes = in.readNBytes(4);
-        int bitsCount = ByteBuffer.wrap(sizeBytes).getInt();
+        sizeBytes = in.readNBytes(8);
+        long bitsCount = ByteBuffer.wrap(sizeBytes).getLong();
 
         int bit;
 
@@ -123,7 +125,7 @@ public class Bgrb {
         out.close();
     }
 
-    private void search(Node node, BitInputStream in, BufferedOutputStream out, int bitsCount) throws IOException {
+    private void search(Node node, BitInputStream in, BufferedOutputStream out, long bitsCount) throws IOException {
 
         if (node.isLeaFNode()) {
             out.write(node.getValue());
@@ -142,6 +144,10 @@ public class Bgrb {
 
     private long nOfBytes() {
         return this.nOfBytes;
+    }
+
+    private double getCR() {
+        return this.cr;
     }
 
     static byte[] objectToBytes(Object obj) throws IOException {
@@ -163,12 +169,25 @@ public class Bgrb {
         HuffmanCoding hc = new HuffmanCoding();
         try {
 
+            long start = System.nanoTime();
+
             int[] freq = com.countByteFreq();
             Node root = hc.buildHuffmanTree(freq);
             // System.out.println(com.nOfBytes());
             Map<Byte, Code> mp = hc.encode();
             com.encode(mp, root, hc.getBitsCount());
+
+            long end = System.nanoTime();
+            long elapsedMs = (end - start) / 1_000_000;
+            System.out.println("encode: " + elapsedMs + " ms");
+
+            start = System.nanoTime();
             com.decode();
+            end = System.nanoTime();
+            elapsedMs = (end - start) / 1_000_000;
+            System.out.println("decode: " + elapsedMs + " ms");
+
+            System.out.println("comp ratio:" + com.getCR());
 
         } catch (Exception e) {
         }

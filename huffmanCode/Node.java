@@ -1,23 +1,20 @@
-import java.io.Serializable;
 import java.util.Comparator;
 
-public class Node implements Serializable{
+public class Node {
 
-    private static final long serialVersionUID = 1L;
-
-    private byte val = 0; // true value
-    private long freq = 0L;
+    private long val = 0; // true value
+    private long freq = 0L; // transient
     private Node l;
     private Node r;
 
-    public Node(byte val, long freq, Node l, Node r) {
+    public Node(long val, long freq, Node l, Node r) {
         this.val = val;
         this.freq = freq;
         this.l = l;
         this.r = r;
     }
 
-    public byte getValue() {
+    public long getValue() {
         return this.val;
     }
 
