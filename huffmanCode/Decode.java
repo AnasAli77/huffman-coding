@@ -1,11 +1,9 @@
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
-import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.ObjectInputStream;
 import java.nio.ByteBuffer;
 
 public class Decode {
@@ -18,7 +16,7 @@ public class Decode {
     // private byte[] buffer = new byte[BUFFER_SIZE];
     private long nOfBytes = 0L;
 
-    private double cr;
+    // private double cr;
 
     // private long bitsCountHelper;
 
@@ -31,55 +29,84 @@ public class Decode {
 
         BitInputStream in = new BitInputStream(new BufferedInputStream(new FileInputStream(inPath), BUFFER_SIZE));
         BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(outPath), BUFFER_SIZE);
-        
+
         // 1. read BYTE_GROUP_SIZE
         byte[] sizeBytes = in.readNBytes(4);
         ByteGroupSize = ByteBuffer.wrap(sizeBytes).getInt();
-        
+
         // 2. write symbols count
         sizeBytes = in.readNBytes(4);
         nOfSymbols = ByteBuffer.wrap(sizeBytes).getInt();
-        
+
         // 3. read bytes count
         sizeBytes = in.readNBytes(8);
         nOfBytes = ByteBuffer.wrap(sizeBytes).getLong();
-        
+
         // 4. deserialze tree
         TreeSerializer ts = new TreeSerializer(in, null, nOfSymbols);
         Node huffmanTree = ts.readTree(ByteGroupSize);
 
-        int bit;
+        if (huffmanTree.isLeaFNode()) {
+            byte[] val = huffmanTree.getValue().getBytes();
+            while (nOfBytes > 0) {
 
+                int toWrite = ByteGroupSize;
+                if (nOfBytes < ByteGroupSize) {
+                    toWrite = (int) nOfBytes;
+                }
+                out.write(val, 0, toWrite);
+                nOfBytes -= toWrite;
+
+            }
+
+            if(nOfBytes == 0) System.out.println("decompresstion done. No error happened.");
+            
+            in.close();
+            out.close();
+            return;
+        }
+        
+        Node cur = huffmanTree;
+        int bit;
+        
         while ((nOfBytes > 0) && (bit = in.readBit()) != -1) {
-            if (bit == 0) {
-                search(huffmanTree.getLeftChild(), in, out);
-            } else if (bit == 1) {
-                search(huffmanTree.getRightChild(), in, out);
+            cur = (bit == 0) ? cur.getLeftChild() : cur.getRightChild();
+            
+            if (cur.isLeaFNode()) {
+                byte[] val = cur.getValue().getBytes();
+                int toWrite = ByteGroupSize;
+                if (nOfBytes < ByteGroupSize) {
+                    toWrite = (int) nOfBytes;
+                }
+                out.write(val, 0, toWrite);
+                nOfBytes -= toWrite;
+                cur = huffmanTree;
             }
         }
 
+        if(nOfBytes == 0) System.out.println("decompresstion done. No error happened.");
+        
         in.close();
         out.close();
     }
 
-    public void search(Node node, BitInputStream in, BufferedOutputStream out) throws IOException {
+    // public void search(Node node, BitInputStream in, BufferedOutputStream out)
+    // throws IOException {
 
-        if (node.isLeaFNode()) {
+    // if (node.isLeaFNode()) {
 
-            for(int i = ByteGroupSize; i > 0; i--){
-                out.write((byte) (node.getValue() >> ((i-1) * 8)) & 0xFF);
-                nOfBytes--;
-            }
-            return;
-        }
-        int bit = in.readBit();
-        if (bit == 0) {
-            search(node.getLeftChild(), in, out);
-            return;
-        } else if (bit == 1) {
-            search(node.getRightChild(), in, out);
-            return;
-        }
-    }
+    // out.write((node.getValue().getBytes()));
+    // nOfBytes--;
+    // return;
+    // }
+    // int bit = in.readBit();
+    // if (bit == 0) {
+    // search(node.getLeftChild(), in, out);
+    // return;
+    // } else if (bit == 1) {
+    // search(node.getRightChild(), in, out);
+    // return;
+    // }
+    // }
 
 }

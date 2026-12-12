@@ -5,6 +5,7 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,18 +20,17 @@ public class Encode {
     private double cr;
     private int nOfSymbols = 0;
 
-    private static final long[] BYTE_MASKS = {
-        0L,
-        0xFFL,
-        0xFFFFL,
-        0xFFFFFFL,
-        0xFFFFFFFFL,
-        0xFFFFFFFFFFL,
-        0xFFFFFFFFFFFFL,
-        0xFFFFFFFFFFFFFFL,
-        0xFFFFFFFFFFFFFFFFL
-    };
-
+    // private static final long[] BYTE_MASKS = {
+    //         0L,
+    //         0xFFL,
+    //         0xFFFFL,
+    //         0xFFFFFFL,
+    //         0xFFFFFFFFL,
+    //         0xFFFFFFFFFFL,
+    //         0xFFFFFFFFFFFFL,
+    //         0xFFFFFFFFFFFFFFL,
+    //         0xFFFFFFFFFFFFFFFFL
+    // };
 
     public Encode(String inPath, String outPath) {
         this.inPath = inPath;
@@ -60,120 +60,86 @@ public class Encode {
         return byteFreq;
     }
 
-    public Map<Long, Long> countNByteFreq() throws FileNotFoundException, IOException {
+    public Map<ByteSequence, Long> countNByteFreq() throws FileNotFoundException, IOException {
         BufferedInputStream in = new BufferedInputStream(new FileInputStream(inPath), BUFFER_SIZE);
 
-        Map<Long, Long> freq = new HashMap<>();
-        Long curNByte = 0L;
+        Map<ByteSequence, Long> freq = new HashMap<>();
+        byte[] chunk = new byte[BYTE_GROUP_SIZE];
         int byteCount = 0;
 
         int bytesRead;
         while ((bytesRead = in.read(buffer)) != -1) {
             this.nOfBytes += bytesRead;
             for (int i = 0; i < bytesRead; i++) {
-                curNByte |= buffer[i];
-                byteCount++;
-                if(byteCount == BYTE_GROUP_SIZE){
-                    
-                    curNByte &= BYTE_MASKS[BYTE_GROUP_SIZE];
-                    if(freq.containsKey(curNByte)){
-                        freq.put(curNByte ,freq.get(curNByte) + 1);
-                    }
-                    else {
-                        freq.put(curNByte, 1L);
-                    }
-                    
+                chunk[byteCount++] = buffer[i];
+                if (byteCount == BYTE_GROUP_SIZE) {
+                    ByteSequence key = new ByteSequence(Arrays.copyOf(chunk, BYTE_GROUP_SIZE));
+                    freq.merge(key, 1L, Long::sum);
                     byteCount = 0;
-                    curNByte = 0L;
                 }
-                curNByte <<= 8;
             }
         }
 
-        if(byteCount != 0){
-            curNByte <<= ((BYTE_GROUP_SIZE - byteCount) * 8);
-            curNByte &= BYTE_MASKS[BYTE_GROUP_SIZE];
-            if(freq.containsKey(curNByte)){
-                freq.put(curNByte ,freq.get(curNByte) + 1);
-            }
-            else {
-                freq.put(curNByte, 1L);
-            }
+        if (byteCount != 0) {
+            Arrays.fill(chunk, byteCount, BYTE_GROUP_SIZE, (byte) 0);
+            ByteSequence key = new ByteSequence(Arrays.copyOf(chunk, BYTE_GROUP_SIZE));
+            freq.merge(key, 1L, Long::sum);
         }
 
-        nOfSymbols = freq.size();
+        this.nOfSymbols = freq.size();
 
         in.close();
         return freq;
     }
 
-    public void compress(Map<Long, Code> mp, Node root) throws FileNotFoundException, IOException {
+    public void compress(Map<ByteSequence, Code> mp, Node root) throws FileNotFoundException, IOException {
 
         BufferedInputStream in = new BufferedInputStream(new FileInputStream(inPath), BUFFER_SIZE);
         BitOutPutStream out = new BitOutPutStream(new BufferedOutputStream(new FileOutputStream(outPath), BUFFER_SIZE));
-        
+
         // 1. Write BYTE_GROUP_SIZE
         out.writeBytes(ByteBuffer.allocate(4).putInt(BYTE_GROUP_SIZE).array());
-        
+
         // 2. write symbols count
         out.writeBytes(ByteBuffer.allocate(4).putInt(nOfSymbols).array());
-        
+
         // 3. write bytes count
         out.writeBytes(ByteBuffer.allocate(8).putLong(nOfBytes).array());
-        
+
         // 4. serialze tree
         TreeSerializer ts = new TreeSerializer(null, out, nOfSymbols);
         ts.writeTree(root, BYTE_GROUP_SIZE);
 
-        Long curNByte = 0L;
         int byteCount = 0;
-        Code code;
-
+        byte[] chunk = new byte[BYTE_GROUP_SIZE];
+        
         int bytesRead;
         while ((bytesRead = in.read(buffer)) != -1) {
-
             for (int i = 0; i < bytesRead; i++) {
-
-                curNByte |= buffer[i];
-                byteCount++;
-                if(byteCount == BYTE_GROUP_SIZE){
-                    
-                    curNByte &= BYTE_MASKS[BYTE_GROUP_SIZE];
-                    
-                    code = mp.get(curNByte);
-                    for (int j = code.getLen(); j > 0; j--) {
-                        // System.out.print((code.getCode() >> (j - 1)) & 1);
-                        // System.out.print("kkkkkkkkkkk");
-                        
-                        out.writeBit((int) (code.getCode() >> (j - 1)) & 1);
-                    }
-                    
-                    
+                chunk[byteCount++] = buffer[i];
+                if (byteCount == BYTE_GROUP_SIZE) {
+                    writeCode(out, mp.get(new ByteSequence(chunk)));
                     byteCount = 0;
-                    curNByte = 0L;
                 }
-                curNByte <<= 8;
-
-
             }
         }
 
-        // System.out.print("kkkkkkkkkkk");
-
-        if(byteCount != 0){
-            curNByte <<= ((BYTE_GROUP_SIZE - byteCount) * 8);
-            curNByte &= BYTE_MASKS[BYTE_GROUP_SIZE];
-            code = mp.get(curNByte);
-            for (int j = code.getLen(); j > 0; j--) {
-                    // System.out.print((code.getCode() >> (j - 1)) & 1);
-                out.writeBit((int) (code.getCode() >> (j - 1)) & 1);
-            }
+        if (byteCount != 0) {
+            Arrays.fill(chunk, byteCount, BYTE_GROUP_SIZE, (byte) 0);
+            writeCode(out, mp.get(new ByteSequence(chunk)));
         }
 
-        this.cr = (out.getBytesCount()) * 1.0 / this.nOfBytes;
+        this.cr = (this.nOfBytes == 0) ? 0.0 : (out.getBytesCount() * 1.0 / this.nOfBytes);
 
         in.close();
         out.close();
+
+    }
+
+    private void writeCode(BitOutPutStream out, Code code) throws IOException {
+        for (int j = 0; j < code.getLen(); j++) {
+            out.writeBit(code.getBit(j));
+        }
     }
 
     public double getCR() {

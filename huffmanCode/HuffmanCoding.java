@@ -1,3 +1,4 @@
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -10,29 +11,29 @@ public class HuffmanCoding {
     public HuffmanCoding() {
     }
 
-    public Node buildHuffmanTree(int[] byteFreq) {
+    // public Node buildHuffmanTree(int[] byteFreq) {
+    //     PriorityQueue<Node> pq = new PriorityQueue<>(new NodeComparator());
+
+    //     for (int i = 0; i < byteFreq.length; i++) {
+    //         if (byteFreq[i] > 0) {
+    //             pq.add(new Node((byte) i, byteFreq[i], null, null));
+    //         }
+    //     }
+
+    //     while (pq.size() > 1) {
+    //         Node n1 = pq.poll();
+    //         Node n2 = pq.poll();
+    //         pq.add(new Node((byte) 0, n1.getFreq() + n2.getFreq(), n1, n2));
+    //     }
+
+    //     this.root = pq.poll();
+    //     return this.root;
+    // }
+
+    public Node buildHuffmanTree(Map<ByteSequence, Long> mp) {
         PriorityQueue<Node> pq = new PriorityQueue<>(new NodeComparator());
 
-        for (int i = 0; i < byteFreq.length; i++) {
-            if (byteFreq[i] > 0) {
-                pq.add(new Node((byte) i, byteFreq[i], null, null));
-            }
-        }
-
-        while (pq.size() > 1) {
-            Node n1 = pq.poll();
-            Node n2 = pq.poll();
-            pq.add(new Node((byte) 0, n1.getFreq() + n2.getFreq(), n1, n2));
-        }
-
-        this.root = pq.poll();
-        return this.root;
-    }
-
-    public Node buildHuffmanTree(Map<Long, Long> mp) {
-        PriorityQueue<Node> pq = new PriorityQueue<>(new NodeComparator());
-
-        for (Map.Entry<Long, Long> entry : mp.entrySet()) {
+        for (Map.Entry<ByteSequence, Long> entry : mp.entrySet()) {
             pq.add(new Node(entry.getKey(), entry.getValue(), null, null));
             // System.out.println(entry.getKey() + " " + entry.getValue());
         }
@@ -40,41 +41,49 @@ public class HuffmanCoding {
         while (pq.size() > 1) {
             Node n1 = pq.poll();
             Node n2 = pq.poll();
-            pq.add(new Node(0, n1.getFreq() + n2.getFreq(), n1, n2));
+            pq.add(new Node(null, n1.getFreq() + n2.getFreq(), n1, n2));
         }
 
         this.root = pq.poll();
         return this.root;
     }
 
-    public Map<Long, Code> encode() {
+    public Map<ByteSequence, Code> encode() {
 
-        Map<Long, Code> mp = new HashMap<>();
+        Map<ByteSequence, Code> mp = new HashMap<>();
 
-        dfs(this.root, mp, 0, 0L);
+        dfs(this.root, mp, 0, new byte[32]);
 
         return mp;
     }
 
-    private void dfs(Node root, Map<Long, Code> map, int n, Long b) {
-        if (root == null) {
+    private void dfs(Node node, Map<ByteSequence, Code> map, int depth, byte[] buf) {
+        if (node == null) {
             return;
         }
-        if (root.isLeaFNode()) {
+        if (node.isLeaFNode()) {
+            bitsCount += (long) depth * node.getFreq();
+            int usedBytes = (depth + 7) / 8;
+            map.put(node.getValue(), new Code(depth, Arrays.copyOf(buf, usedBytes)));
+            return;
+        }
 
-            // System.out.println(root.getValue() + " " + b + " len:" + n);
-            bitsCount += n * root.getFreq();
-            Code code = new Code(n, b);
-            map.put(root.getValue(), code);
-            return;
+        int byteIdx = depth / 8;
+        if (byteIdx >= buf.length) {
+            buf = Arrays.copyOf(buf, buf.length * 2);
         }
-        Node c = root.getLeftChild();
-        if (c != null) {
-            dfs(c, map, n + 1, b << 1L);
+        int bitPos = 7 - (depth % 8);
+
+        Node left = node.getLeftChild();
+        if (left != null) {
+            buf[byteIdx] &= (byte) ~(1 << bitPos);
+            dfs(left, map, depth + 1, buf);
         }
-        c = root.getRightChild();
-        if (c != null) {
-            dfs(c, map, n + 1, (b << 1L) | 1L);
+
+        Node right = node.getRightChild();
+        if (right != null) {
+            buf[byteIdx] |= (byte) (1 << bitPos);
+            dfs(right, map, depth + 1, buf);
         }
     }
 
@@ -85,14 +94,14 @@ public class HuffmanCoding {
 }
 
 record Code(
-        int n,
-        Long b) {
+        int len,
+        byte[] bits) {
 
     public int getLen() {
-        return n;
+        return len;
     }
 
-    public Long getCode() {
-        return b;
+    public int getBit(int index) {
+        return ((bits[index / 8] & 0xFF) >>> (7 - (index % 8))) & 1;
     }
 }

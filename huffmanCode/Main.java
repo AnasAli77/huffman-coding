@@ -2,18 +2,17 @@ import java.util.Map;
 
 public class Main {
     public static void main(String[] args) {
-        Encode e = new Encode("gbbct10_old.seq", "gbbct10_old.seq.hc", 4);
-        Decode d = new Decode("gbbct10_old.seq.hc" , "result.seq");
+        Encode e = new Encode("abc.txt", "abc.txt.hc", 20);
+        Decode d = new Decode("abc.txt.hc", "res.txt");
         HuffmanCoding hc = new HuffmanCoding();
 
         try {
 
             long start = System.nanoTime();
 
-            Map<Long, Long> freq = e.countNByteFreq();
+            Map<ByteSequence, Long> freq = e.countNByteFreq();
             Node root = hc.buildHuffmanTree(freq);
-            // System.out.println(com.nOfBytes());
-            Map<Long, Code> mp = hc.encode();
+            Map<ByteSequence, Code> mp = hc.encode();
             e.compress(mp, root);
 
             long end = System.nanoTime();
