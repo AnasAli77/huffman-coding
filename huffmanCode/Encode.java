@@ -129,11 +129,10 @@ public class Encode {
             writeCode(out, mp.get(new ByteSequence(chunk)));
         }
 
-        this.cr = (this.nOfBytes == 0) ? 0.0 : (out.getBytesCount() * 1.0 / this.nOfBytes);
-
         in.close();
         out.close();
 
+        this.cr = (this.nOfBytes == 0) ? 0.0 : (out.getBytesCount() * 1.0 / this.nOfBytes);
     }
 
     private void writeCode(BitOutPutStream out, Code code) throws IOException {
