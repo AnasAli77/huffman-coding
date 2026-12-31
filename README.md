@@ -35,7 +35,11 @@ An in-progress Java implementation of Huffman file compression, currently coveri
 - **[`HuffmanCoding.java`](huffmanCode/HuffmanCoding.java)**
   - `buildHuffmanTree(int[] byteFreq)`: Builds the Huffman tree from a 256-entry byte frequency table. Adds a leaf `Node` for every byte with `byteFreq[i] > 0` into a `PriorityQueue<Node>`, then repeatedly polls the two lowest-frequency nodes and merges them into a new parent node until one root remains.
 
-- **[`Compress.java`](huffmanCode/Compress.java)**
+- **[`HuffmanUI.java`](huffmanCode/HuffmanUI.java)**
+  - Minimal JavaFX single-window UI with a file picker (`FileChooser`), byte group size (`n`) `Spinner`, **Compress** / **Decompress** buttons, background `Task` execution with a `ProgressIndicator`, and a status/stats `TextArea`.
+- **[`Main.java`](huffmanCode/Main.java)**
+  - Entry point: launches `HuffmanUI` when run with no arguments, or runs CLI mode (`c <file> <n>` / `d <file.hc>`) when arguments are provided.
+- **[`Compress.java`](huffmanCode/Compress.java)** / **[`Encode.java`](huffmanCode/Encode.java)** / **[`Decode.java`](huffmanCode/Decode.java)**
   - Reads an input file (currently hardcoded to `"abc.txt"`) using a `BufferedInputStream` with a 64 KB (`64 * 1024`) buffer.
   - `countByteFreq()`: Counts occurrences of each unsigned byte (`buffer[i] & 0xFF`) into an `int[256]` array and tracks the total byte count in `nOfBytes`.
   - `main(String[] args)`: Currently instantiates `Compress`, prints `5`, and runs `countByteFreq()`.
